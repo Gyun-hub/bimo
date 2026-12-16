@@ -23,7 +23,7 @@ contextBridge.exposeInMainWorld('api', {
   onAgentEvent: (cb) => ipcRenderer.on('agent:event', (_, id, event) => cb(id, event)),
   onAgentSession: (cb) => ipcRenderer.on('agent:session', (_, id, sessionId) => cb(id, sessionId)),
   platform: process.platform,
-  getUsage: (agent) => ipcRenderer.invoke('usage:get', agent),
+  getUsage: (agent, force) => ipcRenderer.invoke('usage:get', agent, !!force),
   detectAgents: () => ipcRenderer.invoke('agents:detect'),
   sysInfo: () => ipcRenderer.invoke('sys:info'),
   setRoster: (roster, links) => ipcRenderer.send('roster:set', roster, links),

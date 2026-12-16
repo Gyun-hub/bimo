@@ -13,6 +13,7 @@ const sessions = require('./lib/sessions');
 const sched = require('./lib/schedule');
 const { startWait } = require('./lib/waits');
 const { createKeyQueue } = require('./lib/key-queue');
+const { useCachedUsage } = require('./lib/usage-cache');
 const { t } = require('./locales');
 
 // --smoke: 기본 보드로 띄워 스크린샷(%TEMP%\bimo-smoke.png)만 찍고 종료. 저장된 보드는 건드리지 않는다.
@@ -607,10 +608,9 @@ function codexUsage() {
   return { error: tr('main.usage.codexNoInfo') };
 }
 
-ipcMain.handle('usage:get', async (e, agent) => {
+ipcMain.handle('usage:get', async (e, agent, force) => {
   const hit = usageCache.get(agent);
-  // Claude 는 서버에 묻는 거라 1분 안에는 다시 묻지 않는다. Codex 는 이 PC 파일만 읽어 매번 새로 본다.
-  if (agent === 'claude' && hit && Date.now() - hit.at < 60000) return hit.result;
+  if (useCachedUsage(agent, hit, !!force)) return hit.result;
   const result = agent === 'claude' ? await claudeUsage()
     : agent === 'codex' ? codexUsage()
     : { error: tr('main.usage.unsupported') };
