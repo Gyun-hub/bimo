@@ -342,12 +342,15 @@ setInterval(schedTick, 20 * 1000);
 
 (async () => {
   document.body.classList.add(`os-${api.platform}`); // 제목 표시줄 버튼 자리(Windows 오른쪽, Mac 왼쪽)
-  winBuild = (await api.sysInfo()).build;
-  await detectAgents();
-  // 폴더 목록(git status 포함)은 큰 저장소에서 몇 초 걸려 보드를 먼저 띄우고 뒤에서 받는다. 오면 사이드바·프로젝트 묶음만 다시 그린다.
-  refreshFolders();
-  setSidebar(pref.get('sidebar', '1') === '1');
-  setFilesPanel(pref.get('filesPanel', pref.get('sideTab', '') === 'files' ? '1' : '0') === '1'); // 예전 [파일] 탭을 보던 사람은 패널을 연 채로
+  // 준비 단계가 던져도 loadBoard·boardReady 까지는 가야 한다. 안 그러면 그 실행 동안 저장이 전혀 안 된다.
+  try {
+    winBuild = (await api.sysInfo()).build;
+    await detectAgents();
+    // 폴더 목록(git status 포함)은 큰 저장소에서 몇 초 걸려 보드를 먼저 띄우고 뒤에서 받는다. 오면 사이드바·프로젝트 묶음만 다시 그린다.
+    refreshFolders();
+    setSidebar(pref.get('sidebar', '1') === '1');
+    setFilesPanel(pref.get('filesPanel', pref.get('sideTab', '') === 'files' ? '1' : '0') === '1'); // 예전 [파일] 탭을 보던 사람은 패널을 연 채로
+  } catch (e) { console.error('boot prep failed', e); }
   // 읽기 실패로 초기화가 멈추면 빈 화면이 된다. 새 보드로 계속 간다.
   const saved = await api.loadBoard().catch(() => (toast(tr('ui.board.loadFail'), true), null));
   if (saved) {
@@ -366,6 +369,7 @@ setInterval(schedTick, 20 * 1000);
     renderLinks();
   }
   $('empty').classList.remove('loading'); // 불러오기 끝 → save() 의 비어 있음 판정으로
+  boardReady = true; // 불러오기 끝(성공·null·실패) — 이제부터 저장. 바로 아래 save() 가 최종 상태를 쓴다.
   applyView();
   save();
   schedTick();

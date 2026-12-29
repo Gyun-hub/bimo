@@ -929,6 +929,10 @@ ipcMain.handle('git:worktree-add', async (e, repo, branch) => {
 
 // 읽기 실패·더 새 형식이면 이번 실행 동안 저장하지 않는다 — 빈 보드나 옛 형식으로 원본을 덮지 않게.
 let boardLoadFailed = false;
+// 불러오기 전 화면은 빈 보드다. 그때 온 저장이 board.json 을 빈 보드로 덮지 않게 막는다.
+let boardLoaded = false;
+// .bak 은 실행당 첫 저장에만 만든다.
+let boardSaved = false;
 ipcMain.handle('board:load', () => {
   if (!keepBoard) return null;
   try {
@@ -936,11 +940,13 @@ ipcMain.handle('board:load', () => {
     if (board.tooNew(b)) { boardLoadFailed = true; console.error(`board.json 형식 v${b.version} 이 이 앱(v${board.BOARD_VERSION})보다 새로워 이번 실행에서는 저장하지 않습니다.`); }
     return b;
   } catch (err) { boardLoadFailed = true; console.error('보드 읽기 실패, 이번 실행에서는 저장하지 않습니다:', err.message); throw err; }
+  finally { boardLoaded = true; }
 });
 ipcMain.on('board:save', (e, data) => {
   if (!keepBoard) return;
+  if (!boardLoaded) return console.error('보드 저장 건너뜀: 아직 불러오지 않음');
   if (boardLoadFailed) return console.error('보드 저장 건너뜀: 읽기 실패 또는 더 새 형식');
-  try { board.saveBoard(boardFile, data); } catch (err) { console.error('보드 저장 실패:', err.message); }
+  try { board.saveBoard(boardFile, data, { backup: !boardSaved }); boardSaved = true; } catch (err) { console.error('보드 저장 실패:', err.message); }
 });
 
 // Windows 알림 표시 + 작업 표시줄 고정. 설치 바로가기의 ID(appId)와 같아야 업데이트 뒤에도 고정이 유지된다.

@@ -143,9 +143,7 @@ viewport.addEventListener('pointerdown', (e) => {
   if (boardEl.classList.contains('far') && e.target.closest('.group-cover')) return; // 멀리 보기 덮개 끌기는 V 와 같이 dragGroup 이 맡는다
   e.stopImmediatePropagation(); // 같은 viewport 의 선택(사각형) 리스너까지 막는다
   if (!spaceHand || !document.activeElement?.closest?.('.xterm')) document.activeElement?.blur(); // 터미널 Space 이동은 포커스를 남겨 떼자마자 이어 친다(가운데 버튼 이동처럼)
-  // pointerdown 기본 동작을 막아 xterm 의 mousedown(텍스트 선택)도 생기지 않는다.
-  // 터미널 Space 꾹으로 들어온 이동이면 실제로 움직이는 첫 순간에 미리 보낸 공백을 한 번 지운다.
-  drag(e, (dx, dy) => { if (spaceFrom) { api.write(spaceFrom, '\x7f'); spaceFrom = null; } pan(dx, dy); });
+  drag(e, pan); // pointerdown 기본 동작을 막아 xterm 의 mousedown(텍스트 선택)도 생기지 않는다
 }, true);
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, textarea, select, .xterm')) return;
@@ -153,10 +151,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyH') setTool('hand');
   else if (e.code === 'KeyV') setTool('select');
 });
-// Space 를 누르고 있는 동안만 이동 모드 (피그마처럼). 입력칸에선 그대로 공백, 터미널은 꾹 누를 때만 이동(attachCustomKeyEventHandler).
+// Space 를 누르고 있는 동안만 이동 모드 (피그마처럼). 입력칸에선 그대로 공백. 터미널은 termSpaceKey(짧게 = 공백, 꾹 = 이동).
 let spaceHand = false;
-// spaceClean = 터미널 Space 를 눌렀고 아직 다른 키가 안 끼었음. spaceFrom = 이동 모드를 켠 터미널(끌기 시작하면 공백 하나 지울 곳).
-let spaceClean = false, spaceFrom = null;
 addEventListener('keydown', (e) => {
   if (e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, textarea, select, .xterm')) return;
   e.preventDefault(); // 포커스 남은 버튼이 눌리지 않게
@@ -164,9 +160,45 @@ addEventListener('keydown', (e) => {
   spaceHand = true;
   setTool('hand', true);
 });
-const endSpaceHand = () => { spaceClean = false; spaceFrom = null; if (spaceHand) { spaceHand = false; setTool('select', true); } };
+const endSpaceHand = () => { if (spaceHand) { spaceHand = false; setTool('select', true); } };
 addEventListener('keyup', (e) => { if (e.code === 'Space') endSpaceHand(); });
 addEventListener('blur', endSpaceHand);
+
+// 터미널의 Space (Patchbay 방식): 누르는 순간엔 보내지 않고 기다린다. 0.15초 안에 떼면 공백 한 칸, 넘게 누르면 뗄 때까지 이동 모드(공백 없음).
+// 기다리는 중에 다른 키·한글 조합이 오면 공백부터 보내 글자 순서를 지킨다. 한글 조합 중·Shift+Space 는 손대지 않는다.
+const SPACE_HOLD_MS = 150;
+let termSpace = null; // { send, timer, hold }
+// 한글을 빠르게 치면 compositionend 바로 뒤 Space keydown 이 repeat=true 로 온다(2026-11-03 실측) — 그때도 새 누름이다.
+// Patchbay 는 이 keydown 을 버리지만 Bimo(Electron 45)에선 IME 가 입력칸에 공백을 넣지 않아 이 keydown 이 유일한 공백이다(2026-12-16 실기 로그).
+let composeEnd = -1e9;
+addEventListener('compositionend', () => { composeEnd = performance.now(); }, true);
+addEventListener('compositionstart', () => { if (termSpace) flushTermSpace(); }, true);
+// send = 그 터미널에 공백 한 칸 보내는 함수. false 를 돌려주면 xterm 에 넘기지 않는다.
+function termSpaceKey(e, send) {
+  if (e.code === 'Space' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+    if (e.type === 'keydown') {
+      e.preventDefault(); // keypress·input 으로 공백이 새지 않게
+      if (!termSpace && (!e.repeat || performance.now() - composeEnd < 100)) {
+        const s = { send, hold: false };
+        // 이미 이동 모드(H)면 꾹 눌러도 공백만 막고 모드는 건드리지 않는다(떼면 선택 모드로 돌아가 버리므로)
+        s.timer = setTimeout(() => { s.hold = true; if (tool !== 'hand') { spaceHand = true; setTool('hand', true); } }, SPACE_HOLD_MS);
+        termSpace = s;
+      }
+    }
+    return false; // keydown(반복 포함)·keypress·keyup 모두 xterm 에 넘기지 않는다
+  }
+  if (termSpace && e.type === 'keydown') flushTermSpace();
+  return true;
+}
+function flushTermSpace() {
+  const s = termSpace;
+  termSpace = null;
+  clearTimeout(s.timer);
+  if (!s.hold) s.send();
+}
+// 이동 모드로 끌면 터미널 포커스가 빠지므로 떼는 건 창에서 받는다
+addEventListener('keyup', (e) => { if (e.code === 'Space' && termSpace) flushTermSpace(); }, true);
+addEventListener('blur', () => { if (termSpace) { clearTimeout(termSpace.timer); termSpace = null; } });
 $('tool-select').addEventListener('click', () => setTool('select'));
 // 단축키 안내: 접힘 상태만 기억한다
 const setKeysOpen = (open) => {
@@ -214,7 +246,7 @@ if (isMac) {
 $('tool-hand').addEventListener('click', () => setTool('hand'));
 addEventListener('keydown', (e) => {
   if (e.key === MOD_KEY) document.body.classList.add('ctrl');
-  if (e.key === 'Escape' && linkFrom) return endLinkMode();
+  if (e.key === 'Escape' && linkFrom) return $('quit-pop').hidden ? endLinkMode() : answerConfirm(false); // 끊기 확인 창이 떠 있으면 창만 닫는다(포커스가 창 밖일 때)
   if (e.key === 'Escape' && !$('color-pop').hidden) return closeColorPicker();
   if (e.key === 'Escape' && selection.size && !e.target.closest?.('.node')) setSelection([]);
 });

@@ -324,13 +324,14 @@ $('folder-browse').addEventListener('click', async () => {
 });
 // --- 확인 창 (앱 안): 앱 종료, 프로젝트 세션 전체 종료 등 되돌릴 수 없는 동작 앞에 띄운다 ---
 let confirmDone = null;
-function confirmBox(title, text, okLabel = tr('ui.quit.ok')) {
+// focusCancel: Enter 한 번에 실행되지 않게 [취소] 에 포커스 (협업 끊기처럼 되돌리기 번거로운 동작)
+function confirmBox(title, text, okLabel = tr('ui.quit.ok'), focusCancel = false) {
   confirmDone?.(false);
   $('quit-title').textContent = title;
   $('quit-text').textContent = text;
   $('quit-ok').textContent = okLabel;
   $('quit-pop').hidden = false;
-  $('quit-ok').focus();
+  $(focusCancel ? 'quit-cancel' : 'quit-ok').focus();
   return new Promise((resolve) => { confirmDone = resolve; });
 }
 function answerConfirm(ok) {

@@ -6,6 +6,16 @@ const linksSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 linksSvg.id = 'links';
 boardEl.prepend(linksSvg);
 
+// 협업 끊기는 모든 길(고르기 모드에서 이은 세션 누르기·선 클릭)이 여기서 묻고 끊는다. 끊었으면 true.
+async function unlinkAsk(a, b) {
+  const name = (id) => nodes.get(id)?.data.name ?? id;
+  if (!(await confirmBox(tr('ui.unlink.title'), tr('ui.unlink.text', { a: name(a), b: name(b) }), tr('ui.unlink.ok'), true))) return false;
+  links = links.filter((l) => !((l.a === a && l.b === b) || (l.a === b && l.b === a)));
+  renderLinks();
+  save();
+  return true;
+}
+
 const portOf = (n) => ({ x: n.data.x, y: n.data.y + n.data.h / 2 });
 // 서브 에이전트 카드 줄은 세션 창 아래에 붙는다(케이블 자리 RACK_GAP + 줄 높이). 줄 높이는 카드 크기·보기 모드를 따른다.
 const RACK_GAP = 56;
@@ -36,11 +46,7 @@ function renderLinks(temp) {
     g.innerHTML = `<path class="hit" d="${d}"/><path class="cable" d="${d}"/><path class="pulse" d="${d}"/>`;
     const hit = g.querySelector('.hit');
     hit.innerHTML = `<title>${tr('ui.link.cut')}</title>`;
-    hit.addEventListener('click', () => {
-      links = links.filter((x) => x !== l);
-      renderLinks();
-      save();
-    });
+    hit.addEventListener('click', () => unlinkAsk(l.a, l.b));
     parts.push(g);
   }
   if (temp) {
@@ -55,7 +61,6 @@ function renderLinks(temp) {
 
 // 세션 헤더의 [협업] 버튼: 없으면 빨강, 있으면 초록 + 마우스를 올리면 협업 중인 세션 이름
 function paintLinkStates() {
-  if (collabFor) renderCollab();
   for (const n of nodes.values()) {
     const peers = links
       .filter((l) => l.a === n.data.id || l.b === n.data.id)
@@ -70,55 +75,7 @@ function paintLinkStates() {
   }
 }
 
-// [협업] 버튼 → 다른 세션 목록. 체크 = 협업(케이블 연결), 풀기 = 끊기.
-let collabFor = null;
 const linked = (a, b) => links.some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
-function openCollab(n) {
-  closeCollab();
-  collabFor = n;
-  n.el.querySelector('.link-state').classList.add('open'); // 목록이 떠 있는 동안 호버 목록은 숨긴다
-  renderCollab();
-  const pop = $('collab-pop');
-  pop.hidden = false;
-  const r = n.el.querySelector('.link-state').getBoundingClientRect();
-  pop.style.top = `${r.bottom + 6}px`;
-  pop.style.left = `${Math.max(8, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 8))}px`;
-}
-function closeCollab() {
-  collabFor?.el.querySelector('.link-state').classList.remove('open');
-  collabFor = null;
-  $('collab-pop').hidden = true;
-}
-function renderCollab() {
-  const n = collabFor;
-  if (!nodes.has(n.data.id)) return closeCollab();
-  const others = [...nodes.values()].filter((m) => m !== n);
-  const list = others.map((m) => {
-    const row = el('label', 'collab-row');
-    const box = el('input');
-    box.type = 'checkbox';
-    box.checked = linked(n.data.id, m.data.id);
-    box.addEventListener('change', () => {
-      if (box.checked) addLink(n, m);
-      else {
-        links = links.filter((l) => !((l.a === n.data.id && l.b === m.data.id) || (l.a === m.data.id && l.b === n.data.id)));
-        renderLinks();
-        save();
-      }
-    });
-    row.append(box, el('span', 'collab-name', `@${m.data.name}`), el('span', 'collab-meta', `${LABELS[m.data.command] ?? m.data.command}, ${basename(m.data.cwd)}`));
-    return row;
-  });
-  const pick = el('button', 'collab-pick', tr('ui.collab.pick'));
-  pick.addEventListener('click', () => { closeCollab(); startLinkMode(n); });
-  $('collab-pop').replaceChildren(
-    el('div', 'collab-title', tr('ui.collab.title', { name: n.data.name })),
-    ...(list.length ? list : [el('p', 'collab-none', tr('ui.collab.empty'))]),
-    pick,
-  );
-}
-addEventListener('pointerdown', (e) => { if (collabFor && !e.target.closest('#collab-pop, .link-state')) closeCollab(); }, true);
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && collabFor) closeCollab(); });
 
 function startLink(e, n) {
   e.stopPropagation();
@@ -142,7 +99,8 @@ function addLink(a, b) {
   save();
 }
 
-// 협업 목록의 [보드에서 눌러 고르기] → 상대 세션을 누르면 연결. Esc·빈 곳 클릭으로 취소.
+// [협업] 버튼 → 보드에서 눌러 고르기. 세션을 누르면 잇고, 이미 이은 세션은 확인 뒤 끊는다.
+// 여러 개를 연달아 고르게 모드는 유지하고, Esc·빈 곳 클릭·[협업] 다시 누르기로 끝낸다.
 let linkFrom = null;
 function startLinkMode(n) {
   endLinkMode();
@@ -156,6 +114,17 @@ function endLinkMode() {
   linkFrom = null;
   document.body.classList.remove('linking');
   $('link-hint').hidden = true;
+}
+// 고르기 모드에서 세션 m 을 눌렀을 때: 자기 자신은 무시, 이은 세션은 확인 뒤 끊고, 아니면 잇는다. 모드는 그대로.
+function pickLink(m) {
+  const from = linkFrom;
+  if (!from || m === from) return;
+  const msg = { a: from.data.name, b: m.data.name };
+  if (!linked(from.data.id, m.data.id)) {
+    addLink(from, m);
+    return toast(tr('ui.collab.added', msg));
+  }
+  unlinkAsk(from.data.id, m.data.id).then((cut) => cut && toast(tr('ui.collab.cut', msg)));
 }
 
 // 메인 프로세스(MCP 요청 처리)가 쓸 세션 목록. 권한을 묻는 중인 세션은 입력창이 아니라 권한 창이 떠 있으니 일하는 중으로 알린다.

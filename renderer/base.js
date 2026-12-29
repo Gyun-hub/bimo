@@ -21,6 +21,8 @@ const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 4;
 let topZ = 1;
 let saveTimer;
+// 시작 때 board.json 을 불러오기 전에는 저장하지 않는다. 그 사이 휠·Ctrl+휠 등의 save() 가 빈 보드로 덮어 세션·협업이 사라졌다.
+let boardReady = false;
 let schedules = []; // 예약 (아래 '예약' 절)
 
 const basename = (p) => (p ? p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() : tr('ui.home'));
@@ -81,13 +83,13 @@ function save() {
   drawMinimap();
   syncRoster();
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => api.saveBoard(boardData()), 300);
+  saveTimer = setTimeout(() => boardReady && api.saveBoard(boardData()), 300);
 }
 // 창을 닫기 직전용. 300ms 디바운스를 기다리면 마지막 변경(훅이 바꾼 sessionId 등)이 저장되지 않는다.
 function flushSave() {
   save();
   clearTimeout(saveTimer);
-  api.saveBoard(boardData());
+  if (boardReady) api.saveBoard(boardData());
 }
 
 // board.json 에 저장하는 내용. 프로젝트 색(groupColors)도 여기 들어가 재실행해도 유지된다.

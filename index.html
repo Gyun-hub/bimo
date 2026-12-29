@@ -43,7 +43,6 @@
     </button>
   </header>
   <div id="usage-pop" hidden role="tooltip"></div>
-  <div id="collab-pop" hidden role="dialog" aria-label="협업할 세션" data-i18n-aria="ui.h.collabPop"></div>
   <div id="alias-pop" hidden role="dialog" aria-label="프로젝트 묶음" data-i18n-aria="ui.h.aliasPop"></div>
   <div id="group-menu" hidden role="menu"></div>
   <div id="quick-open" hidden role="dialog" aria-label="빠른 파일 열기" data-i18n-aria="ui.h.quickOpen">
@@ -226,7 +225,7 @@
       <p data-i18n="ui.h.emptyText">보드 빈 곳을 오른쪽 클릭하거나 Ctrl+N(⌘N)으로 새 세션을 여세요. H 를 누르고 끌거나 휠 버튼으로 끌면 보드가 움직이고, Ctrl+휠로 확대합니다. Ctrl을 누른 채 세션을 누르면 여러 세션을 골라 한 번에 말을 보낼 수 있습니다.</p>
     </div>
     <div id="color-pop" hidden role="dialog" aria-label="프로젝트 색" data-i18n-aria="ui.h.colorPop"></div>
-    <div id="link-hint" hidden data-i18n="ui.h.linkHint">협업할 세션을 누르세요. Esc 를 누르거나 빈 곳을 누르면 취소됩니다.</div>
+    <div id="link-hint" hidden data-i18n="ui.h.linkHint">협업할 세션을 누르세요(여러 개 가능, 이미 이은 세션을 누르면 끊기). 다 골랐으면 Esc 또는 빈 곳을 누르세요.</div>
     <aside id="keys" aria-label="단축키" data-i18n-aria="ui.keys.title">
       <button id="keys-toggle" aria-expanded="true" aria-controls="keys-list" title="단축키 접기/펴기" data-i18n-title="ui.keys.toggle">단축키</button>
       <dl id="keys-list">
@@ -242,7 +241,7 @@
         <dt><kbd>Ctrl</kbd> + <kbd>B</kbd></dt><dd data-i18n="ui.k.sidebar">사이드바 열기·닫기 (터미널 밖에서)</dd>
         <dt><kbd>Alt</kbd> + <kbd>Backspace</kbd></dt><dd data-i18n="ui.k.clear">입력한 프롬프트 통째로 지우기</dd>
         <dt><kbd>@</kbd><span data-i18n="ui.k.mentionDt">이름</span></dt><dd data-i18n="ui.k.mentionDd">그 세션에 보내기</dd>
-        <dt><span data-i18n="ui.k.collabDt">세션 오른쪽 위</span> <kbd data-i18n="ui.k.collabKbd">협업</kbd></dt><dd data-i18n="ui.k.collabDd">협업할 세션을 체크로 고름. 협업하는 세션끼리 서로 일을 맡기고 답을 받음. 파랑 = 아직 없음, 초록 = 있음</dd>
+        <dt><span data-i18n="ui.k.collabDt">세션 오른쪽 위</span> <kbd data-i18n="ui.k.collabKbd">협업</kbd></dt><dd data-i18n="ui.k.collabDd">보드에서 협업할 세션을 눌러 고름(이은 세션을 누르면 끊기). 협업하는 세션끼리 서로 일을 맡기고 답을 받음. 파랑 = 아직 없음, 초록 = 있음</dd>
         <dt data-i18n="ui.k.portDt">세션 왼쪽 가운데 점 끌기</dt><dd data-i18n="ui.k.portDd">다른 세션에 놓아 바로 협업 연결</dd>
         <dt data-i18n="ui.k.cableDt">연결선 클릭</dt><dd data-i18n="ui.k.cableDd">협업 끊기</dd>
         <dt data-i18n="ui.k.renameDt">세션 이름 더블클릭</dt><dd data-i18n="ui.k.renameDd">이름 바꾸기</dd>

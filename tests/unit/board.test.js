@@ -23,6 +23,28 @@ test('두 번째 저장은 이전 내용을 .bak 으로 남기고 덮어쓴다',
   assert.strictEqual(JSON.parse(fs.readFileSync(f + '.bak', 'utf8')).n, 1);
 });
 
+// main 처럼 실행당 첫 저장만 backup:true — 불러오기 전 빈 보드 저장이 거듭 와도 .bak 은 켤 때 상태로 남는다.
+test('backup:true 인 첫 저장만 .bak 갱신, 뒤 저장(backup:false)은 .bak 유지', () => {
+  const f = tmp();
+  fs.writeFileSync(f, JSON.stringify({ n: 'start' }));
+  saveBoard(f, { n: 'empty1' }, { backup: true });
+  assert.strictEqual(JSON.parse(fs.readFileSync(f + '.bak', 'utf8')).n, 'start');
+  saveBoard(f, { n: 'empty2' }, { backup: false });
+  assert.strictEqual(JSON.parse(fs.readFileSync(f + '.bak', 'utf8')).n, 'start');
+  assert.strictEqual(loadBoard(f, quiet).n, 'empty2');
+  assert.ok(!fs.existsSync(f + '.tmp'));
+});
+
+test('backup:false 여도 깨진 board.json 은 corrupt-* 로 남기고 .bak 은 그대로', () => {
+  const f = tmp();
+  fs.writeFileSync(f, '{"view":');
+  fs.writeFileSync(f + '.bak', JSON.stringify({ n: 7 }));
+  saveBoard(f, { n: 8 }, { backup: false });
+  assert.strictEqual(JSON.parse(fs.readFileSync(f + '.bak', 'utf8')).n, 7);
+  assert.strictEqual(loadBoard(f, quiet).n, 8);
+  assert.strictEqual(fs.readdirSync(path.dirname(f)).filter((n) => n.startsWith('board.json.corrupt-')).length, 1);
+});
+
 test('깨진 board.json + 정상 .bak → .bak 내용', () => {
   const f = tmp();
   fs.writeFileSync(f, '{"view":');

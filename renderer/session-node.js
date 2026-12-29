@@ -76,10 +76,7 @@ async function addNode(data) {
     });
   });
   node.querySelector('.port').addEventListener('pointerdown', (e) => startLink(e, n));
-  node.querySelector('.link-state').addEventListener('click', () => {
-    if (linkFrom === n) return endLinkMode();
-    collabFor === n ? closeCollab() : openCollab(n);
-  });
+  node.querySelector('.link-state').addEventListener('click', () => (linkFrom === n ? endLinkMode() : startLinkMode(n)));
   node.querySelector('.files-btn').addEventListener('click', () => openFiles(data.cwd));
   node.querySelector('.critter-btn').addEventListener('click', (e) => (groupMenuFor === `critter:${data.id}` ? closeGroupMenu() : openCritterMenu(n, e.currentTarget)));
   // 테두리·모서리 어디서든 크기 조절
@@ -175,13 +172,9 @@ async function addNode(data) {
     if (!IMPORT_AGENTS.includes(data.command)) return api.write(data.id, isMac ? '\x15' : '\x1b');
     api.writeKeys(data.id, [...'\x05\x15\x7f'.repeat(20)], 6);
   };
-  // 한글 IME 는 Space 를 누르면 compositionend 뒤에 Space keydown 이 온다. xterm 은 조합 글자를 setTimeout(0) 으로 늦게 보내므로
-  // 그 사이 공백은 같은 큐 뒤로 미뤄야 "안녕 " 순서가 된다. 그 밖에는 즉시 보내 다른 키와 순서가 섞이지 않게 한다.
-  let imeEnd = false;
-  term.textarea?.addEventListener('compositionend', () => { imeEnd = true; setTimeout(() => { imeEnd = false; }, 0); });
   // xterm 은 Enter·붙여넣기·blur 때만 숨은 입력칸(textarea)을 비워 Shift+Enter 로 여러 줄 쓰면 글이 계속 쌓인다.
   // 한글 IME 가 조합 이벤트 없이 글자를 바꾸면(화면 캡처·한/영 전환 뒤) xterm 이 이전 값과 비교에 실패해 쌓인 글 전체를 다시 보낸다.
-  // → 조합 중이 아닐 때 키를 뗄 때마다 비워 둔다. xterm 이 보내기를 끝낸 뒤(setTimeout 0)에 비운다 — 위 imeEnd 공백보다도 뒤라 "안녕 " 순서는 그대로다.
+  // → 조합 중이 아닐 때 키를 뗄 때마다 비워 둔다. xterm 이 보내기를 끝낸 뒤(setTimeout 0)에 비운다.
   // 단, keyup 이 건 타이머가 돌기 전에 keydown·조합 이벤트가 끼면 비우지 않는다. 바쁠 때 "ㅗ keyup → compositionend → 타이머" 순서가 되면
   // xterm 이 compositionend 뒤 setTimeout(0) 에서 읽을 확정 글자("고")를 먼저 지워 버린다(1.3.0 "다니 있는" 버그). 비우기는 다음 keyup 에 맡긴다.
   const ta = term.textarea;
@@ -214,18 +207,12 @@ async function addNode(data) {
   let aeBlur = false; // Alt+Enter 가 일부러 놓는 blur 는 IME 확정을 xterm 에 맡긴다(여기서도 보내면 두 번)
   ta.addEventListener('blur', () => { if (!aeBlur) flushIme(); }, true);
   ta.addEventListener('keyup', () => { const g = taGen; setTimeout(() => { if (!composing && g === taGen) ta.value = ''; }, 0); });
+  // 터미널 Space(짧게 = 공백, 꾹 = 이동)는 termSpaceKey(groups.js). xterm 이 조합 확정 글자를 아직 안 보냈으면(setTimeout 0 대기) 그 뒤로 미뤄 "안녕 " 순서를 지킨다.
+  // 기다리는 0.15초 안에 카드를 닫으면 term 이 dispose 된 뒤 keyup 이 온다 → 이 카드가 아직 살아 있을 때만 보낸다.
+  const put = () => { if (nodes.get(data.id)?.term === term) term.input(' '); };
+  const sendSpace = () => { if (ime?._isSendingComposition) setTimeout(put, 0); else put(); };
   term.attachCustomKeyEventHandler((e) => {
-    // Space: 공백은 누르는 즉시 보내고, 꾹 누르면(반복 keydown) 이동 모드. 실제로 끌기 시작하면 그 공백을 지운다(viewport pointerdown). 한글 조합 중(229)은 건드리지 않는다.
-    if (e.code === 'Space' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
-      if (e.type !== 'keydown') return false;
-      // 한글을 빠르게 치면 compositionend 바로 뒤 Space keydown 이 repeat=true 로 온다(2026-11-03 실측) — 그때도 새 누름이다.
-      if (!e.repeat || imeEnd) { spaceClean = true; if (imeEnd) setTimeout(() => term.input(' '), 0); else term.input(' '); }
-      else if (spaceClean) { spaceClean = false; if (tool !== 'hand') { spaceHand = true; spaceFrom = data.id; setTool('hand', true); } }
-      else if (!spaceHand) return true; // 이미 공백을 보낸 뒤의 반복(다른 키가 끼었을 때)은 예전처럼 공백
-      e.preventDefault(); // keypress·input 으로 공백이 새지 않게
-      return false;
-    }
-    if (e.type === 'keydown') { spaceClean = false; spaceFrom = null; } // 다른 키가 끼면 끌 때 지울 공백도 없다(방금 친 글자를 지우지 않게)
+    if (!termSpaceKey(e, sendSpace)) return false;
     if (e.key === 'Backspace' && (isMac ? e.metaKey && !e.ctrlKey : e.altKey && !e.ctrlKey && !e.metaKey)) {
       if (e.type === 'keydown') {
         e.preventDefault();
@@ -443,16 +430,14 @@ viewport.addEventListener('pointerdown', (e) => {
   if (boardEl.classList.contains('far') && !e.target.closest('.group-cover')) drag(e, pan);
 });
 
-// 연결 모드에서 세션 클릭 = 연결 / Ctrl+세션 클릭 = 고르기·빼기. 터미널로 클릭이 가지 않게 캡처 단계에서 막는다.
+// 고르기 모드에서 세션 클릭 = 잇기·끊기(pickLink) / Ctrl+세션 클릭 = 고르기·빼기. 터미널로 클릭이 가지 않게 캡처 단계에서 막는다.
 boardEl.addEventListener('pointerdown', (e) => {
   if (linkFrom) {
     const target = nodeOfEl.get(e.target.closest('.node'));
-    if (!target || e.target.closest('.link-state')) return; // 빈 곳은 viewport 쪽에서 취소, 연결 버튼 다시 누르면 버튼이 끈다
+    if (!target || e.target.closest('.link-state')) return; // 빈 곳은 viewport 쪽에서 끝내고, [협업] 다시 누르면 버튼이 끈다
     e.preventDefault();
     e.stopPropagation();
-    addLink(linkFrom, target);
-    endLinkMode();
-    return;
+    return pickLink(target);
   }
   if (!mod(e) || tool === 'hand') return;
   const n = nodeOfEl.get(e.target.closest('.node'));

@@ -9,6 +9,12 @@ api.appVersion().then((v) => {
 // 업데이트 뒤 처음 켜면 바뀐 점 목록. "닫기" 는 다음에 켤 때 또 뜨고, "다시 보지 않기" 는 이 버전에서 다시 안 뜬다.
 // 버전을 올릴 때 맨 위에 한 덩어리 추가한다.
 const CHANGES = [
+  { v: '1.4.1', items: [
+    { ko: '업데이트하거나 다시 켠 직후, 보드를 다 불러오기 전에 휠·확대·끌기 등을 하면 세션과 협업 연결이 사라지던 문제를 고쳤습니다. 이제 보드를 불러오기 전에는 저장하지 않고, 백업 파일에는 앱을 켤 때의 상태가 남습니다.', en: 'Fixed sessions and collaboration links disappearing when you scrolled, zoomed or dragged right after updating or restarting, before the board finished loading. The board is no longer saved until it has loaded, and the backup file keeps the state from app start.' },
+    { ko: '세션 머리 [협업] 버튼을 누르면 목록 없이 바로 보드에서 협업할 세션을 고릅니다. 여러 개를 이어서 고를 수 있고, 이미 이은 세션을 누르면 끊습니다. Esc 또는 빈 곳을 누르면 끝납니다.', en: 'The [Collab] button in a session header now lets you pick sessions straight from the board, without a list. Pick several in a row; clicking a session that is already linked unlinks it. Press Esc or click an empty spot to finish.' },
+    { ko: '협업 연결을 끊을 때(연결선 누르기, 이은 세션 누르기) 확인 창을 띄웁니다.', en: 'Unlinking a collaboration (clicking a cable or a linked session) now asks for confirmation.' },
+    { ko: '터미널에서 Space 를 짧게 누르면 공백, 꾹 누르면 공백 없이 이동 모드가 됩니다(전에는 공백이 먼저 들어간 뒤 이동 모드가 됐습니다).', en: 'In the terminal, a short Space press types a space and holding it enters move mode without typing one (before, a space was typed first).' },
+  ] },
   { v: '1.4.0', items: [
     { ko: '머리줄이 메뉴 막대로 바뀌었습니다. [Bimo ▾] 는 설정·단축키·바뀐 점·업데이트 확인·종료, [세션] 은 새 세션·가져오기·예약·여러 세션에 보내기, [보기] 는 사이드바·파일 패널·단축키 안내·정렬 등입니다. 키보드 ←→↑↓ 로도 움직입니다.', en: 'The header is now a menu bar: [Bimo ▾] for settings, shortcuts, what\'s new, update check and quit; [Session] for new session, import, schedules and send to multiple sessions; [View] for the sidebar, file panel, shortcut hints, tidy and more. Arrow keys move through the menus too.' },
     { ko: '새 세션은 보드 빈 곳을 오른쪽 클릭하거나 Ctrl+N(⌘N), [세션] > 새 세션… 으로 엽니다. 오른쪽 클릭한 자리에 세션이 놓입니다. 오른쪽 위 [+ 새 세션] 버튼은 없어졌습니다.', en: 'Open a new session by right-clicking an empty spot on the board, pressing Ctrl+N (⌘N), or choosing [Session] > New session…. A right-click places the session where you clicked. The [+ New session] button at the top right has been removed.' },
